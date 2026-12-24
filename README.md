@@ -23,6 +23,7 @@ Everything lives in `src/data/musicData.js`.
 
 Play buttons load Spotify's official embed player (iFrame API). No API key or backend.
 Listeners logged in to Spotify in the same browser get full songs; others may get short previews.
+The queue, shuffle and auto-advance are the site's own (`src/components/ui/queue.js`): Spotify's embed has none.
 The Spotify script loads only after the first play click.
 
 ## Lyrics

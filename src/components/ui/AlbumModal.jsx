@@ -1,9 +1,9 @@
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { animate, motion, useReducedMotion } from 'framer-motion';
 import { X } from 'lucide-react';
-import { ARTIST, albumUri, songUri, tracksByAlbum } from '../../data/musicData.js';
+import { ARTIST, albumSongs } from '../../data/musicData.js';
 import Artwork from './Artwork.jsx';
-import PlayButton from './PlayButton.jsx';
+import PlayAll from './PlayAll.jsx';
 import SongLine from './SongLine.jsx';
 import SpotifyLink from './SpotifyLink.jsx';
 
@@ -13,9 +13,7 @@ export default function AlbumModal({ album, origin, onClose }) {
   const artRef = useRef(null);
   const reduced = useReducedMotion();
   const artist = album.artist ?? ARTIST;
-  const songs = album.songs
-    ? album.songs.map((title) => ({ title, artist, albumId: album.id }))
-    : tracksByAlbum(album.id);
+  const songs = albumSongs(album.id);
 
   useLayoutEffect(() => {
     if (!origin || reduced) return;
@@ -61,7 +59,7 @@ export default function AlbumModal({ album, origin, onClose }) {
         className="pointer-events-none fixed inset-0 opacity-35"
         style={{ background: 'radial-gradient(70% 80% at 20% 45%, var(--tone), transparent 70%)' }}
       />
-      <div className="gutter relative mx-auto grid min-h-full max-w-7xl items-center gap-8 pt-20 pb-36 md:grid-cols-2 md:gap-14 md:pt-16">
+      <div className="gutter relative mx-auto grid min-h-full max-w-7xl items-center gap-8 pt-20 pb-52 md:pb-36 md:grid-cols-2 md:gap-14 md:pt-16">
         <div ref={artRef} className="relative z-10 mx-auto w-full max-w-sm md:max-w-none">
           <Artwork id={album.id} sizes="(min-width: 768px) 45vw, 90vw" eager className="shadow-[0_40px_120px_-20px_rgb(0_0_0)]" />
         </div>
@@ -74,7 +72,7 @@ export default function AlbumModal({ album, origin, onClose }) {
           <ol className="mt-7 max-h-[38vh] overflow-y-auto border-y border-bone/15 pr-2 max-md:max-h-none" tabIndex={-1}>
             {songs.map((song, index) => (
               <li key={song.title}>
-                <SongLine title={song.title} artist={song.artist} uri={songUri(song)}>
+                <SongLine song={song} list={songs}>
                   {album.songs && <span className="w-6 shrink-0 text-sm tabular-nums text-ash">{index + 1}</span>}
                   <span>{song.title}</span>
                 </SongLine>
@@ -82,7 +80,7 @@ export default function AlbumModal({ album, origin, onClose }) {
             ))}
           </ol>
           <div className="mt-7 flex flex-wrap gap-3">
-            <PlayButton title={`the album ${album.title}`} uri={albumUri(album.id)} label="Play album" />
+            <PlayAll songs={songs} name={album.title} label={album.songs ? 'Play album' : 'Play'} />
             <SpotifyLink title={album.title} artist={artist} />
           </div>
         </motion.div>

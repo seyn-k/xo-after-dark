@@ -1,14 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { albumUri, eras, getAlbum, songUri } from '../data/musicData.js';
+import { albumSongs, eras, getAlbum } from '../data/musicData.js';
 import Artwork from './ui/Artwork.jsx';
-import PlayButton from './ui/PlayButton.jsx';
+import PlayAll from './ui/PlayAll.jsx';
 import SongLine from './ui/SongLine.jsx';
 import { RevealLines } from './ui/Reveal.jsx';
-
-/** An era can span several records, so find the one that holds the song. */
-const eraSongUri = (era, title) =>
-  era.albumIds.map((albumId) => songUri({ title, albumId })).find(Boolean) ?? null;
 
 const ease = [0.16, 1, 0.3, 1];
 
@@ -41,6 +37,8 @@ export default function MusicalTimeline({ onOpen }) {
   const tabs = useRef([]);
   const rail = useRef(null);
   const era = eras[index];
+  const records = era.albumIds.flatMap(albumSongs);
+  const picks = era.songs.map((title) => records.find((song) => song.title === title) ?? { title });
 
   // Keep the chosen year in view on narrow screens, without moving the page.
   useEffect(() => {
@@ -132,15 +130,13 @@ export default function MusicalTimeline({ onOpen }) {
               <h3 className="headline text-[clamp(2.6rem,6vw,6.5rem)]">{era.title}</h3>
               <p className="whisper mt-5 max-w-xl text-2xl md:text-3xl">{era.text}</p>
               <ul className="mt-8 grid max-w-2xl gap-x-8 sm:grid-cols-2">
-                {era.songs.map((song) => (
-                  <li key={song} className="border-t border-bone/25">
-                    <SongLine title={song} uri={eraSongUri(era, song)}>{song}</SongLine>
+                {picks.map((song) => (
+                  <li key={song.title} className="border-t border-bone/25">
+                    <SongLine song={song} list={picks}>{song.title}</SongLine>
                   </li>
                 ))}
               </ul>
-              {era.albumIds.length === 1 && (
-                <PlayButton title={`the album ${era.title}`} uri={albumUri(era.albumIds[0])} label="Play album" className="mt-8" />
-              )}
+              <PlayAll songs={records} name={era.title} label={era.albumIds.length > 1 ? 'Play all three mixtapes' : 'Play album'} className="mt-8" />
             </motion.div>
           </motion.div>
         </AnimatePresence>

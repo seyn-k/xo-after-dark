@@ -240,19 +240,15 @@ export function songUri({ title, albumId, spotify }) {
   return id ? `spotify:track:${id}` : null;
 }
 
-/** The song behind a Spotify URI, so an album in the player can name its current track. */
-export function songByUri(uri) {
-  const own = tracks.find((t) => songUri(t) === uri);
-  if (own) return { title: own.title, artist: own.artist };
-  for (const album of albums) {
-    const index = spotifyIds[album.id].tracks.indexOf(uri.split(':')[2]);
-    if (index >= 0) return { title: album.songs[index], artist: ARTIST };
-  }
-  return null;
-}
+/** What the player needs to know about a song. */
+export const toSong = (song) => ({ title: song.title, artist: song.artist ?? ARTIST, uri: songUri(song) });
 
-export const albumUri = (albumId) =>
-  spotifyIds[albumId] ? `spotify:album:${spotifyIds[albumId].album}` : null;
+/** Every song on a release, in order. */
+export function albumSongs(albumId) {
+  const album = getAlbum(albumId);
+  const songs = album.songs ? album.songs.map((title) => ({ title, albumId })) : tracksByAlbum(albumId);
+  return songs.map(toSong);
+}
 
 /* ---------- Identity ---------- */
 

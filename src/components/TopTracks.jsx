@@ -1,8 +1,12 @@
-import { getAlbum, getArtwork, songUri, topTracks } from '../data/musicData.js';
+import { getAlbum, getArtwork, toSong, topTracks } from '../data/musicData.js';
 import Artwork from './ui/Artwork.jsx';
+import PlayAll from './ui/PlayAll.jsx';
 import PlayButton from './ui/PlayButton.jsx';
+import QueueButton from './ui/QueueButton.jsx';
 import SpotifyLink from './ui/SpotifyLink.jsx';
 import { FadeUp, RevealLines } from './ui/Reveal.jsx';
+
+const songs = topTracks.map(toSong);
 
 function Row({ track, rank, onOpen }) {
   const album = getAlbum(track.albumId);
@@ -42,7 +46,8 @@ function Row({ track, rank, onOpen }) {
           </p>
         </div>
         <div className="flex flex-wrap gap-3 max-lg:col-span-2 lg:flex-col">
-          <PlayButton title={track.title} uri={songUri(track)} />
+          <PlayButton song={songs[rank - 1]} list={songs} />
+          <QueueButton song={songs[rank - 1]} label="Add to queue" className="border border-bone/35 px-5 text-sm font-medium hover:border-neon" />
           <SpotifyLink title={track.title} artist={track.artist} />
         </div>
       </div>
@@ -56,6 +61,7 @@ export default function TopTracks({ onOpen }) {
       <div aria-hidden="true" className="absolute inset-0 bg-[radial-gradient(60%_40%_at_80%_38%,rgb(139_0_0/0.45),transparent_70%)]" />
       <div className="gutter relative">
         <RevealLines lines={['The songs', 'I never skip.']} className="headline headline-xl" />
+        <PlayAll songs={songs} name="the songs I never skip" className="mt-8" />
       </div>
       <FadeUp className="relative mt-14 md:mt-20">
         <ol>

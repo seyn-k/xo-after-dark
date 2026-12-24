@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { getAlbum, moods, songUri, tracksByMood } from '../data/musicData.js';
+import { getAlbum, moods, toSong, tracksByMood } from '../data/musicData.js';
 import Artwork from './ui/Artwork.jsx';
+import PlayAll from './ui/PlayAll.jsx';
 import SongLine from './ui/SongLine.jsx';
 import { RevealLines } from './ui/Reveal.jsx';
 
@@ -11,6 +12,7 @@ export default function MoodSelector() {
   const [moodId, setMoodId] = useState(moods[0].id);
   const mood = moods.find((item) => item.id === moodId);
   const songs = tracksByMood(moodId);
+  const playable = songs.map(toSong);
 
   return (
     <section id="mood" className="relative isolate overflow-hidden py-24 md:py-36">
@@ -53,6 +55,7 @@ export default function MoodSelector() {
 
           <div>
             <p className="sr-only" role="status">{`${mood.title}: ${songs.length} songs`}</p>
+            <PlayAll songs={playable} name={mood.title} label="Play this mood" className="mb-6" />
             <ul className="border-t border-bone/20">
               <AnimatePresence mode="popLayout" initial={false}>
                 {songs.map((track, i) => (
@@ -65,7 +68,7 @@ export default function MoodSelector() {
                     exit={{ opacity: 0, x: -30, transition: { duration: 0.2 } }}
                     transition={{ duration: 0.8, delay: i * 0.04, ease }}
                   >
-                    <SongLine title={track.title} artist={track.artist} uri={songUri(track)} className="py-1">
+                    <SongLine song={playable[i]} list={playable} className="py-1">
                       <Artwork id={track.albumId} sizes="72px" decorative className="w-16 shrink-0 md:w-18" />
                       <span className="min-w-0 pl-1">
                         <span className="block text-lg font-medium md:text-xl">{track.title}</span>

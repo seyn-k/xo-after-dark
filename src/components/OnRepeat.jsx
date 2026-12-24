@@ -1,22 +1,26 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ArrowRight, Pause, Play } from 'lucide-react';
-import { getAlbum, onRepeat, songUri, spotifySearch } from '../data/musicData.js';
+import { getAlbum, onRepeat, spotifySearch, toSong } from '../data/musicData.js';
 import Artwork from './ui/Artwork.jsx';
+import PlayAll from './ui/PlayAll.jsx';
+import QueueButton from './ui/QueueButton.jsx';
 import { usePlayer } from './ui/Player.jsx';
 import { FadeUp, RevealLines } from './ui/Reveal.jsx';
 
+const songs = onRepeat.map(toSong);
+
 function Tape({ track }) {
   const album = getAlbum(track.albumId);
-  const uri = songUri(track);
+  const song = toSong(track);
   const { isPlaying, toggle } = usePlayer();
-  const playing = isPlaying(uri);
+  const playing = isPlaying(song.uri);
   const Icon = playing ? Pause : Play;
 
   return (
     <div className="w-[min(80vw,25rem)] py-6" style={{ '--tone': album.accent }}>
       <button
         type="button"
-        onClick={() => toggle(uri, track)}
+        onClick={() => toggle(song, songs)}
         aria-label={`${playing ? 'Pause' : 'Play'} ${track.title}, from ${album.title}`}
         data-playing={playing}
         className="tape-link group block w-full text-left"
@@ -49,15 +53,18 @@ function Tape({ track }) {
           {playing ? 'Playing' : 'Play this tape'}
         </span>
       </button>
+      <div className="flex items-center gap-6 text-sm text-ash">
+      <QueueButton song={song} label="Add to queue" />
       <a
         href={spotifySearch(track.title, track.artist)}
         target="_blank"
         rel="noreferrer"
         aria-label={`Search Spotify for ${track.title} (opens in a new tab)`}
-        className="inline-flex min-h-11 items-center text-sm text-ash transition-colors hover:text-neon"
+        className="inline-flex min-h-11 items-center transition-colors hover:text-neon"
       >
         Search on Spotify
       </a>
+      </div>
     </div>
   );
 }
@@ -96,6 +103,7 @@ export default function OnRepeat() {
         <div>
           <RevealLines lines={['The XO mixtape', 'On repeat']} className="headline text-[clamp(3rem,8.5vw,8.5rem)]" />
           <p className="mt-5 max-w-md text-lg text-ash">One cassette from every record, in the order they came out.</p>
+          <PlayAll songs={songs} name="the XO mixtape" label="Play the mixtape" className="mt-6" />
         </div>
         <div className="flex gap-3">
           <button type="button" className={control} onClick={() => step(-1)} disabled={edge.start} aria-label="Previous cassettes">

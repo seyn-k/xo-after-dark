@@ -1,8 +1,10 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { MicVocal, X } from 'lucide-react';
-import { songByUri, spotifySearch } from '../../data/musicData.js';
+import { ListMusic, MicVocal, Shuffle, SkipBack, SkipForward, X } from 'lucide-react';
+import { spotifySearch } from '../../data/musicData.js';
 import Lyrics from './Lyrics.jsx';
+import QueuePanel from './QueuePanel.jsx';
+import { emptyQueue, queueReducer } from './queue.js';
 
 const SCRIPT = 'https://open.spotify.com/embed/iframe-api/v1';
 // Spotify's previews run up to 30 seconds and start at an unknown point in the song.
@@ -36,15 +38,18 @@ function loadApi() {
   return apiPromise;
 }
 
-/** Spotify's own player, docked to the bottom of the page. */
-function Dock({ item, controllerRef, onPlayback, onClose, canShowLyrics, lyricsOpen, onLyrics }) {
+const iconButton =
+  'relative flex h-11 min-w-11 shrink-0 flex-col items-center justify-center gap-0.5 text-xs transition duration-300 enabled:hover:text-neon disabled:opacity-30';
+const lit = 'text-neon [filter:drop-shadow(0_0_8px_rgb(255_48_48/0.9))]';
+
+/** Spotify's own player, docked to the bottom of the page, with the queue controls. */
+function Dock({ item, controllerRef, onPlayback, preview, controls, children }) {
   const mount = useRef(null);
   const loaded = useRef(null);
   const progress = useRef(null);
   const [failed, setFailed] = useState(false);
-  const { uri } = item;
-  const wanted = useRef(uri);
-  wanted.current = uri;
+  const wanted = useRef(item);
+  wanted.current = item;
 
   useEffect(() => {
     let gone = false;
@@ -57,15 +62,15 @@ function Dock({ item, controllerRef, onPlayback, onClose, canShowLyrics, lyricsO
       (api) => {
         if (gone) return;
         loaded.current = wanted.current;
-        api.createController(host, { url: darkUrl(loaded.current), width: '100%', height: 80 }, (created) => {
+        api.createController(host, { url: darkUrl(loaded.current.uri), width: '100%', height: 80 }, (created) => {
           controller = created;
           if (gone) return created.destroy();
           let started = false;
           created.addListener('ready', () => {
             controllerRef.current = created;
-            if (loaded.current !== wanted.current) {
+            if (loaded.current.key !== wanted.current.key) {
               loaded.current = wanted.current;
-              created.loadEntity(darkUrl(wanted.current));
+              created.loadEntity(darkUrl(wanted.current.uri));
             }
             if (!started) created.play();
             started = true;
@@ -87,11 +92,13 @@ function Dock({ item, controllerRef, onPlayback, onClose, canShowLyrics, lyricsO
 
   useEffect(() => {
     const controller = controllerRef.current;
-    if (!controller || loaded.current === uri) return;
-    loaded.current = uri;
-    controller.loadEntity(darkUrl(uri));
+    if (!controller || loaded.current.key === item.key) return;
+    const same = loaded.current.uri === item.uri;
+    loaded.current = item;
+    if (same) return controller.restart();
+    controller.loadEntity(darkUrl(item.uri));
     controller.play();
-  }, [uri, controllerRef]);
+  }, [item, controllerRef]);
 
   return (
     <motion.section
@@ -105,7 +112,8 @@ function Dock({ item, controllerRef, onPlayback, onClose, canShowLyrics, lyricsO
       <div aria-hidden="true" className="absolute inset-x-0 top-0 h-[3px] bg-wine/60">
         <div ref={progress} className="h-full origin-left scale-x-0 bg-neon shadow-[0_0_16px_2px_rgb(255_48_48/0.8)] transition-transform duration-1000 ease-linear" />
       </div>
-      <div className="mx-auto flex max-w-4xl items-center gap-2">
+      {children}
+      <div className="mx-auto flex max-w-5xl flex-col-reverse gap-x-3 md:flex-row md:items-center">
         <div className="min-w-0 flex-1">
           {failed ? (
             <p role="alert" className="flex min-h-20 items-center">
@@ -119,99 +127,164 @@ function Dock({ item, controllerRef, onPlayback, onClose, canShowLyrics, lyricsO
           ) : (
             <div ref={mount} className="min-h-20" />
           )}
-          <p className="pt-1 text-center text-xs text-ash">
-            Only hearing a preview?{' '}
-            <a href="https://accounts.spotify.com/login" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-neon">
-              Log in to Spotify
-            </a>{' '}
-            in this browser, then reload.
-          </p>
+          {preview && (
+            <p className="pt-1 text-center text-xs text-ash">
+              Playing previews.{' '}
+              <a href="https://accounts.spotify.com/login" target="_blank" rel="noreferrer" className="underline underline-offset-2 hover:text-neon">
+                Log in to Spotify
+              </a>{' '}
+              in this browser, then reload.
+            </p>
+          )}
         </div>
-        {canShowLyrics && (
-          <button
-            type="button"
-            onClick={onLyrics}
-            aria-pressed={lyricsOpen}
-            className={`flex size-11 shrink-0 flex-col items-center justify-center gap-0.5 text-xs transition duration-300 hover:text-neon ${lyricsOpen ? 'text-neon [filter:drop-shadow(0_0_8px_rgb(255_48_48/0.9))]' : ''}`}
-          >
-            <MicVocal size={20} aria-hidden="true" />
-            Lyrics
-          </button>
-        )}
-        <button type="button" onClick={onClose} aria-label="Close player" className="grid size-11 shrink-0 place-items-center transition-colors hover:text-neon">
-          <X size={20} aria-hidden="true" />
-        </button>
+        {controls}
       </div>
     </motion.section>
   );
 }
 
 export function PlayerProvider({ children, onLyricsOpen }) {
-  const [item, setItem] = useState(null);
+  const [queue, dispatch] = useReducer(queueReducer, emptyQueue);
   const [playing, setPlaying] = useState(false);
-  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [panel, setPanel] = useState(null); // 'lyrics' or 'queue'
+  const [seconds, setSeconds] = useState(0);
   const [fullSong, setFullSong] = useState(false);
-  const [current, setCurrent] = useState({ uri: null, seconds: 0 });
   const controller = useRef(null);
   const clock = useRef({ position: 0, at: 0, paused: true });
+  // True once the current song has been heard before its end, so that late
+  // messages about the previous song cannot skip this one.
+  const armed = useRef(false);
+
+  const { entries, index, shuffle } = queue;
+  const item = entries[index] ?? null;
+  const live = useRef(queue);
+  live.current = queue;
+
+  // A layout effect, so this happens before the dock loads the next song.
+  useLayoutEffect(() => {
+    armed.current = false;
+    clock.current = { position: 0, at: 0, paused: true };
+    setPlaying(false);
+    setSeconds(0);
+  }, [item?.key]);
 
   const onPlayback = useCallback((data) => {
-    setPlaying(!data.isPaused);
-    clock.current = { position: data.position, at: performance.now(), paused: data.isPaused || data.isBuffering };
-    const seconds = Math.round(data.duration / 1000);
-    if (!seconds) return;
-    setFullSong(seconds > PREVIEW_SECONDS);
-    setCurrent((was) => (was.uri === data.playingURI && was.seconds === seconds ? was : { uri: data.playingURI, seconds }));
-  }, []);
-
-  const toggle = useCallback(
-    (uri, { title, artist }) => {
-      if (!uri) return window.open(spotifySearch(title, artist), '_blank', 'noopener');
-      if (item?.uri === uri) return controller.current?.togglePlay();
+    const { position, duration, isPaused, isBuffering } = data;
+    // Spotify sends no "ended" event. A song is over when its position reaches its
+    // length, or when it stops back at zero after nearly finishing.
+    const rewound = isPaused && position === 0 && clock.current.position > duration - 2500;
+    const ended = duration > 0 && armed.current && (position >= duration - 50 || rewound);
+    if (ended) {
+      armed.current = false;
+      clock.current = { position: duration, at: performance.now(), paused: true };
       setPlaying(false);
-      setCurrent({ uri: null, seconds: 0 });
-      clock.current = { position: 0, at: 0, paused: true };
-      setItem({ uri, title, artist });
-    },
-    [item],
-  );
-  const close = useCallback(() => {
-    setItem(null);
-    setLyricsOpen(false);
-    setFullSong(false);
-    setPlaying(false);
+      dispatch({ type: 'go', index: live.current.index + 1 });
+      return;
+    }
+    if (duration > 0 && position < duration - 1500 && !isPaused && !isBuffering) armed.current = true;
+    if (duration > 0 && position >= duration - 50) return;
+
+    setPlaying(!isPaused);
+    clock.current = { position, at: performance.now(), paused: isPaused || isBuffering };
+    const length = Math.round(duration / 1000);
+    if (!length) return;
+    setFullSong(length > PREVIEW_SECONDS);
+    setSeconds(length);
   }, []);
 
-  const toggleLyrics = () => {
-    if (!lyricsOpen) onLyricsOpen?.();
-    setLyricsOpen(!lyricsOpen);
+  /** Plays or pauses a song. Given the `list` it belongs to, playback carries on through it. */
+  const toggle = useCallback((song, list) => {
+    if (!song.uri) return window.open(spotifySearch(song.title, song.artist), '_blank', 'noopener');
+    const { entries: now, index: at } = live.current;
+    if (now[at]?.uri === song.uri) {
+      const { position } = clock.current;
+      const finished = position > 0 && clock.current.paused && !armed.current;
+      return finished ? controller.current?.restart() : controller.current?.togglePlay();
+    }
+    const songs = (list ?? [song]).filter((s) => s.uri);
+    dispatch({ type: 'start', songs, at: Math.max(songs.findIndex((s) => s.uri === song.uri), 0) });
+  }, []);
+  const playAll = useCallback((songs, mix) => dispatch({ type: 'start', songs, shuffle: mix }), []);
+  const add = useCallback((song) => dispatch({ type: 'add', song }), []);
+
+  const back = () => {
+    if (index === 0 || clock.current.position > 3000) controller.current?.restart();
+    else dispatch({ type: 'go', index: index - 1 });
   };
-  const song = (current.uri && songByUri(current.uri)) ?? (item && { title: item.title, artist: item.artist ?? 'The Weeknd' });
+  const close = () => {
+    dispatch({ type: 'close' });
+    setPanel(null);
+    setFullSong(false);
+  };
+  const togglePanel = (name) => {
+    if (name === 'lyrics' && panel !== 'lyrics') onLyricsOpen?.();
+    setPanel(panel === name ? null : name);
+  };
 
   const value = useMemo(
-    () => ({ toggle, isPlaying: (uri) => Boolean(uri) && playing && item?.uri === uri }),
-    [toggle, playing, item],
+    () => ({ toggle, playAll, add, isPlaying: (uri) => Boolean(uri) && playing && item?.uri === uri }),
+    [toggle, playAll, add, playing, item],
+  );
+  const waiting = entries.length - index - 1;
+
+  const controls = (
+    <div className="flex items-center justify-between md:gap-1">
+      <button type="button" onClick={() => dispatch({ type: 'shuffle' })} aria-pressed={shuffle} aria-label="Shuffle" className={`${iconButton} ${shuffle ? lit : ''}`}>
+        <Shuffle size={19} aria-hidden="true" />
+      </button>
+      <button type="button" onClick={back} aria-label="Previous song" className={iconButton}>
+        <SkipBack size={20} fill="currentColor" aria-hidden="true" />
+      </button>
+      <button type="button" onClick={() => dispatch({ type: 'go', index: index + 1 })} disabled={waiting < 1} aria-label="Next song" className={iconButton}>
+        <SkipForward size={20} fill="currentColor" aria-hidden="true" />
+      </button>
+      <button
+        type="button"
+        onClick={() => togglePanel('queue')}
+        aria-expanded={panel === 'queue'}
+        aria-controls="queue-panel"
+        aria-label={`Queue, ${waiting} up next`}
+        className={`${iconButton} ${panel === 'queue' ? lit : ''}`}
+      >
+        <ListMusic size={20} aria-hidden="true" />
+        <span aria-hidden="true">Queue{waiting > 0 && ` ${waiting}`}</span>
+      </button>
+      {LYRICS_ENABLED && fullSong && (
+        <button type="button" onClick={() => togglePanel('lyrics')} aria-pressed={panel === 'lyrics'} className={`${iconButton} ${panel === 'lyrics' ? lit : ''}`}>
+          <MicVocal size={20} aria-hidden="true" />
+          Lyrics
+        </button>
+      )}
+      <button type="button" onClick={close} aria-label="Close player" className={iconButton}>
+        <X size={20} aria-hidden="true" />
+      </button>
+    </div>
   );
 
   return (
     <PlayerContext.Provider value={value}>
       {children}
-      {item && <div aria-hidden="true" className="h-28 bg-night" />}
+      {item && <div aria-hidden="true" className="h-44 bg-night md:h-32" />}
       <AnimatePresence>
-        {LYRICS_ENABLED && item && fullSong && lyricsOpen && <Lyrics key="lyrics" song={song} seconds={current.seconds} clock={clock} />}
+        {LYRICS_ENABLED && item && fullSong && panel === 'lyrics' && <Lyrics key="lyrics" song={item} seconds={seconds} clock={clock} />}
       </AnimatePresence>
       <AnimatePresence>
         {item && (
-          <Dock
-            key="dock"
-            item={item}
-            controllerRef={controller}
-            onPlayback={onPlayback}
-            onClose={close}
-            canShowLyrics={LYRICS_ENABLED && fullSong}
-            lyricsOpen={lyricsOpen}
-            onLyrics={toggleLyrics}
-          />
+          <Dock key="dock" item={item} controllerRef={controller} onPlayback={onPlayback} preview={seconds > 0 && !fullSong} controls={controls}>
+            <AnimatePresence>
+              {panel === 'queue' && (
+                <QueuePanel
+                  key="queue"
+                  entries={entries}
+                  index={index}
+                  onGo={(at) => dispatch({ type: 'go', index: at })}
+                  onRemove={(key) => dispatch({ type: 'remove', key })}
+                  onClear={() => dispatch({ type: 'clear' })}
+                  onClose={() => setPanel(null)}
+                />
+              )}
+            </AnimatePresence>
+          </Dock>
         )}
       </AnimatePresence>
     </PlayerContext.Provider>
