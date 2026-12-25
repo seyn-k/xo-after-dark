@@ -4,6 +4,7 @@ import { ListMusic, MicVocal, Shuffle, SkipBack, SkipForward, X } from 'lucide-r
 import { spotifySearch } from '../../data/musicData.js';
 import Lyrics from './Lyrics.jsx';
 import QueuePanel from './QueuePanel.jsx';
+import { createDecks } from './decks.js';
 import { emptyQueue, queueReducer } from './queue.js';
 
 const SCRIPT = 'https://open.spotify.com/embed/iframe-api/v1';
@@ -11,6 +12,8 @@ const SCRIPT = 'https://open.spotify.com/embed/iframe-api/v1';
 const PREVIEW_SECONDS = 31;
 // Lyrics are for personal use only: they exist in `npm run dev` and the desktop icon, never in a published build.
 const LYRICS_ENABLED = import.meta.env.DEV || import.meta.env.VITE_LYRICS === 'on';
+// Wait until a song is under way before loading the one after it.
+const CUE_AFTER = 3000;
 const PlayerContext = createContext(null);
 export const usePlayer = () => useContext(PlayerContext);
 
@@ -19,6 +22,8 @@ const darkUrl = (uri) => {
   const [, type, id] = uri.split(':');
   return `https://open.spotify.com/${type}/${id}?theme=0`;
 };
+
+const track = ({ key, uri }) => ({ key, url: darkUrl(uri) });
 
 let apiPromise;
 /** Loads Spotify's iFrame API once, on the first play. */
@@ -43,9 +48,8 @@ const iconButton =
 const lit = 'text-neon [filter:drop-shadow(0_0_8px_rgb(255_48_48/0.9))]';
 
 /** Spotify's own player, docked to the bottom of the page, with the queue controls. */
-function Dock({ item, controllerRef, onPlayback, preview, controls, children }) {
+function Dock({ item, next, playing, controllerRef, onPlayback, preview, controls, children }) {
   const mount = useRef(null);
-  const loaded = useRef(null);
   const progress = useRef(null);
   const [failed, setFailed] = useState(false);
   const wanted = useRef(item);
@@ -53,52 +57,42 @@ function Dock({ item, controllerRef, onPlayback, preview, controls, children }) 
 
   useEffect(() => {
     let gone = false;
-    let controller;
-    // Spotify replaces the element it is given, so hand it one React does not own.
-    const host = document.createElement('div');
-    mount.current.append(host);
-
+    let decks;
     loadApi().then(
       (api) => {
         if (gone) return;
-        loaded.current = wanted.current;
-        api.createController(host, { url: darkUrl(loaded.current.uri), width: '100%', height: 80 }, (created) => {
-          controller = created;
-          if (gone) return created.destroy();
-          let started = false;
-          created.addListener('ready', () => {
-            controllerRef.current = created;
-            if (loaded.current.key !== wanted.current.key) {
-              loaded.current = wanted.current;
-              created.loadEntity(darkUrl(wanted.current.uri));
-            }
-            if (!started) created.play();
-            started = true;
-          });
-          created.addListener('playback_update', ({ data }) => {
+        decks = createDecks({
+          api,
+          mount: mount.current,
+          onPlayback(data) {
             onPlayback(data);
             if (progress.current) progress.current.style.transform = `scaleX(${data.duration ? data.position / data.duration : 0})`;
-          });
+          },
+          onSwitch() {
+            if (progress.current) progress.current.style.transform = 'scaleX(0)';
+          },
         });
+        controllerRef.current = decks;
+        decks.play(track(wanted.current));
       },
       () => !gone && setFailed(true),
     );
     return () => {
       gone = true;
       controllerRef.current = null;
-      controller?.destroy();
+      decks?.destroy();
     };
   }, [controllerRef, onPlayback]);
 
   useEffect(() => {
-    const controller = controllerRef.current;
-    if (!controller || loaded.current.key === item.key) return;
-    const same = loaded.current.uri === item.uri;
-    loaded.current = item;
-    if (same) return controller.restart();
-    controller.loadEntity(darkUrl(item.uri));
-    controller.play();
+    controllerRef.current?.play(track(item));
   }, [item, controllerRef]);
+
+  useEffect(() => {
+    if (!playing || !next) return undefined;
+    const timer = setTimeout(() => controllerRef.current?.cue(track(next)), CUE_AFTER);
+    return () => clearTimeout(timer);
+  }, [playing, next, controllerRef]);
 
   return (
     <motion.section
@@ -125,7 +119,7 @@ function Dock({ item, controllerRef, onPlayback, preview, controls, children }) 
               </span>
             </p>
           ) : (
-            <div ref={mount} className="min-h-20" />
+            <div ref={mount} className="grid min-h-20" />
           )}
           {preview && (
             <p className="pt-1 text-center text-xs text-ash">
@@ -154,6 +148,7 @@ export function PlayerProvider({ children, onLyricsOpen }) {
   // True once the current song has been heard before its end, so that late
   // messages about the previous song cannot skip this one.
   const armed = useRef(false);
+  const handoff = useRef(0);
 
   const { entries, index, shuffle } = queue;
   const item = entries[index] ?? null;
@@ -163,6 +158,7 @@ export function PlayerProvider({ children, onLyricsOpen }) {
   // A layout effect, so this happens before the dock loads the next song.
   useLayoutEffect(() => {
     armed.current = false;
+    clearTimeout(handoff.current);
     clock.current = { position: 0, at: 0, paused: true };
     setPlaying(false);
     setSeconds(0);
@@ -170,6 +166,7 @@ export function PlayerProvider({ children, onLyricsOpen }) {
 
   const onPlayback = useCallback((data) => {
     const { position, duration, isPaused, isBuffering } = data;
+    clearTimeout(handoff.current);
     // Spotify sends no "ended" event. A song is over when its position reaches its
     // length, or when it stops back at zero after nearly finishing.
     const rewound = isPaused && position === 0 && clock.current.position > duration - 2500;
@@ -183,6 +180,13 @@ export function PlayerProvider({ children, onLyricsOpen }) {
     }
     if (duration > 0 && position < duration - 1500 && !isPaused && !isBuffering) armed.current = true;
     if (duration > 0 && position >= duration - 50) return;
+
+    // Near the end, start the next song a moment early, so that no silence falls between them.
+    const following = live.current.index + 1;
+    const lead = controller.current?.leadFor(live.current.entries[following]?.key) ?? null;
+    if (lead !== null && armed.current && !isPaused && !isBuffering && duration - position < 2500) {
+      handoff.current = setTimeout(() => dispatch({ type: 'go', index: following }), Math.max(duration - position - lead, 0));
+    }
 
     setPlaying(!isPaused);
     clock.current = { position, at: performance.now(), paused: isPaused || isBuffering };
@@ -271,7 +275,7 @@ export function PlayerProvider({ children, onLyricsOpen }) {
       </AnimatePresence>
       <AnimatePresence>
         {item && (
-          <Dock key="dock" item={item} controllerRef={controller} onPlayback={onPlayback} preview={seconds > 0 && !fullSong} controls={controls}>
+          <Dock key="dock" item={item} next={entries[index + 1]} playing={playing} controllerRef={controller} onPlayback={onPlayback} preview={seconds > 0 && !fullSong} controls={controls}>
             <AnimatePresence>
               {panel === 'queue' && (
                 <QueuePanel
