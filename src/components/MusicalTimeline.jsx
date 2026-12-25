@@ -65,7 +65,7 @@ export default function MusicalTimeline({ onOpen }) {
   };
 
   return (
-    <section id="eras" className="relative isolate overflow-hidden py-24 md:py-36">
+    <section id="eras" className="relative isolate overflow-hidden pt-24 pb-10 md:pt-36 md:pb-16">
       <AnimatePresence>
         <motion.div
           key={era.id}
@@ -115,7 +115,7 @@ export default function MusicalTimeline({ onOpen }) {
         </div>
       </div>
 
-      <div role="tabpanel" id="era-panel" aria-labelledby={`era-tab-${era.id}`} className="gutter relative mt-12 md:mt-16 lg:min-h-[44rem]">
+      <div role="tabpanel" id="era-panel" aria-labelledby={`era-tab-${era.id}`} className="gutter relative mt-12 md:mt-16">
         <AnimatePresence mode="wait">
           <motion.div
             key={era.id}

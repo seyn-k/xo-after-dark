@@ -15,7 +15,7 @@ export default function MoodSelector() {
   const playable = songs.map(toSong);
 
   return (
-    <section id="mood" className="relative isolate overflow-hidden py-24 md:py-36">
+    <section id="mood" className="relative isolate overflow-hidden pt-10 pb-24 md:pt-16 md:pb-36">
       <motion.div
         aria-hidden="true"
         className="absolute top-1/4 -left-[20vw] -z-10 size-[80vw] rounded-full opacity-40 blur-[110px]"
