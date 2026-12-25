@@ -21,7 +21,7 @@ const wipe = {
 const fade = { enter: { opacity: 0 }, show: { opacity: 1 }, leave: { opacity: 0 } };
 
 /** Fullscreen footage for a slide. The drawn scene shows if the file cannot play. */
-function Footage({ src, playing, fallback }) {
+function Footage({ src, poster, playing, fallback }) {
   const video = useRef(null);
   const [failed, setFailed] = useState(false);
 
@@ -31,7 +31,19 @@ function Footage({ src, playing, fallback }) {
   }, [playing]);
 
   if (failed) return fallback;
-  return <video ref={video} src={src} muted loop playsInline preload="auto" onError={() => setFailed(true)} className="hero-footage size-full object-cover" />;
+  return (
+    <video
+      ref={video}
+      src={src}
+      poster={poster}
+      muted
+      loop
+      playsInline
+      preload="auto"
+      onError={() => setFailed(true)}
+      className="hero-footage size-full object-cover"
+    />
+  );
 }
 
 function SlideTitle({ lines, reduced }) {
@@ -68,6 +80,14 @@ export default function Hero() {
   const y = useTransform(scrollYProgress, [0, 1], ['0%', '28%']);
   const dim = useTransform(scrollYProgress, [0, 0.9], [0, 0.85]);
 
+  // Fetch every still early, so no slide opens on black.
+  useEffect(() => {
+    for (const { id } of latest) {
+      const poster = getFootage(id)?.poster;
+      if (poster) new Image().src = poster;
+    }
+  }, []);
+
   const slide = latest[index];
   const song = songs[index];
   const Scene = scenes[slide.scene];
@@ -80,7 +100,7 @@ export default function Hero() {
       <motion.div aria-hidden="true" className="absolute inset-0 -z-10" style={reduced ? undefined : { y }}>
         <AnimatePresence initial={false}>
           <motion.div key={slide.id} className="absolute inset-0 overflow-hidden" variants={reduced ? fade : wipe} initial="enter" animate="show" exit="leave">
-            {footage ? <Footage src={footage} playing={visible && !paused && !watching && !reduced} fallback={<Scene />} /> : <Scene />}
+            {footage ? <Footage {...footage} playing={visible && !paused && !watching && !reduced} fallback={<Scene />} /> : <Scene />}
           </motion.div>
         </AnimatePresence>
         <div className="absolute inset-0 z-10 bg-[linear-gradient(to_bottom,rgb(5_5_5/0.7),transparent_30%,transparent_55%,var(--color-night)_99%),linear-gradient(to_right,rgb(5_5_5/0.75),transparent_65%)]" />

@@ -60,6 +60,7 @@ It needs internet for Spotify. Run the command again after changing the site or 
 
 Songs come from `latest` in `src/data/musicData.js`. "Watch video" opens the official upload in YouTube's own player; no copies are stored here.
 Each slide fills the screen with a drawn scene. To use real footage instead, add `src/assets/hero/<song id>.mp4`: a short, silent 1080p clip under about 8 MB that you made or that has a free licence.
+Add its first frame as `<song id>.webp` too, which shows while the clip loads.
 
 Current footage, both edited, from Mixkit under its Stock Video Free License:
 [neon signs](https://mixkit.co/free-stock-video/neon-signs-with-japanese-letters-4447/) and [night drive](https://mixkit.co/free-stock-video/timelapse-of-a-drive-through-the-city-streets-at-night-50989/).

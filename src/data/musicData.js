@@ -48,10 +48,16 @@ export function getArtwork(id) {
 
 /* ---------- Latest songs: the hero slideshow, newest last ---------- */
 
-const clips = import.meta.glob('../assets/hero/*.{mp4,webm}', { eager: true, query: '?url', import: 'default' });
+const clips = import.meta.glob('../assets/hero/*.{mp4,webp}', { eager: true, query: '?url', import: 'default' });
 
-/** Fullscreen footage for a slide: a file in src/assets/hero/ named after its id, such as hong-kong.mp4. */
-export const getFootage = (id) => clips[`../assets/hero/${id}.mp4`] ?? clips[`../assets/hero/${id}.webm`];
+/**
+ * Fullscreen footage for a slide, from src/assets/hero/, or null. Name the files after the song id:
+ * hong-kong.mp4, and hong-kong.webp for the still that shows while the clip loads.
+ */
+export function getFootage(id) {
+  const src = clips[`../assets/hero/${id}.mp4`];
+  return src ? { src, poster: clips[`../assets/hero/${id}.webp`] } : null;
+}
 
 /**
  * `video` is the official YouTube upload behind the "Watch video" button.
