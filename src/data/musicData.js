@@ -9,6 +9,9 @@
        Without one, the song opens a Spotify search instead.
     Its `moods` decide which nights it appears under in the mood selector.
 
+  ADD A NEW SONG TO THE HERO SLIDESHOW
+    Add an entry to `latest`.
+
   ADD ARTWORK FOR A NEW RELEASE
     1. Drop a square image in artwork-source/, named after the release id
        (for example artwork-source/my-release.jpg).
@@ -42,6 +45,43 @@ export function getArtwork(id) {
     srcSet: [320, 640, 1200].filter(url).map((size) => `${url(size)} ${size}w`).join(', '),
   };
 }
+
+/* ---------- Latest songs: the hero slideshow, newest last ---------- */
+
+const clips = import.meta.glob('../assets/hero/*.{mp4,webm}', { eager: true, query: '?url', import: 'default' });
+
+/** Fullscreen footage for a slide: a file in src/assets/hero/ named after its id, such as hong-kong.mp4. */
+export const getFootage = (id) => clips[`../assets/hero/${id}.mp4`] ?? clips[`../assets/hero/${id}.webm`];
+
+/**
+ * `video` is the official YouTube upload behind the "Watch video" button.
+ * `scene`, from components/ui/scenes.jsx, fills the screen when the slide has no footage.
+ */
+export const latest = [
+  {
+    id: 'hong-kong',
+    title: 'Hong Kong',
+    lines: ['Hong', 'Kong'],
+    artist: ARTIST,
+    credit: 'The Weeknd with Faye Wong',
+    released: 'October 2026',
+    video: { id: 'hX9S94XsySk', label: 'official music video' },
+    scene: 'neon-street',
+    spotify: 'https://open.spotify.com/track/1824ElVTa8XiWOjOlujl81',
+  },
+  {
+    id: 'my-only-vice',
+    title: 'My Only Vice',
+    lines: ['My only', 'vice'],
+    artist: 'Justice, The Weeknd',
+    credit: 'Justice and The Weeknd',
+    released: 'December 2026',
+    // The song's own upload is a still cover, so this is the official Game Awards performance.
+    video: { id: 'casgaAIJcSs', label: 'live at The Game Awards' },
+    scene: 'coast-road',
+    spotify: 'https://open.spotify.com/track/4y7O0hMC3IlGnTrORMxj9f',
+  },
+];
 
 /* ---------- Albums ---------- */
 

@@ -9,8 +9,8 @@ import { emptyQueue, queueReducer } from './queue.js';
 const SCRIPT = 'https://open.spotify.com/embed/iframe-api/v1';
 // Spotify's previews run up to 30 seconds and start at an unknown point in the song.
 const PREVIEW_SECONDS = 31;
-// Lyrics are for personal use only, so they exist in `npm run dev` and never in a build.
-const LYRICS_ENABLED = import.meta.env.DEV;
+// Lyrics are for personal use only: they exist in `npm run dev` and the desktop icon, never in a published build.
+const LYRICS_ENABLED = import.meta.env.DEV || import.meta.env.VITE_LYRICS === 'on';
 const PlayerContext = createContext(null);
 export const usePlayer = () => useContext(PlayerContext);
 
@@ -205,6 +205,7 @@ export function PlayerProvider({ children, onLyricsOpen }) {
     dispatch({ type: 'start', songs, at: Math.max(songs.findIndex((s) => s.uri === song.uri), 0) });
   }, []);
   const playAll = useCallback((songs, mix) => dispatch({ type: 'start', songs, shuffle: mix }), []);
+  const pause = useCallback(() => controller.current?.pause(), []);
   const add = useCallback((song) => dispatch({ type: 'add', song }), []);
 
   const back = () => {
@@ -222,8 +223,8 @@ export function PlayerProvider({ children, onLyricsOpen }) {
   };
 
   const value = useMemo(
-    () => ({ toggle, playAll, add, isPlaying: (uri) => Boolean(uri) && playing && item?.uri === uri }),
-    [toggle, playAll, add, playing, item],
+    () => ({ toggle, playAll, add, pause, isPlaying: (uri) => Boolean(uri) && playing && item?.uri === uri }),
+    [toggle, playAll, add, pause, playing, item],
   );
   const waiting = entries.length - index - 1;
 

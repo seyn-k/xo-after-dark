@@ -41,8 +41,8 @@ export function useCanvasLoop(draw) {
       ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
       update();
     });
-    const sight = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
+    const sight = new IntersectionObserver((entries) => {
+      visible = entries.at(-1).isIntersecting; // Several can queue up: only the newest is true.
       update();
     });
 

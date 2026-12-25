@@ -130,53 +130,65 @@
 
 /* ---------- Hero ---------- */
 
-.hero-street {
-  animation:
-    power-on 2.6s linear both,
-    drift 26s ease-in-out 2s infinite alternate;
-}
-@keyframes power-on {
-  0% { opacity: 0; }
-  22% { opacity: 0.12; }
-  25% { opacity: 0.65; }
-  28% { opacity: 0.1; }
-  44% { opacity: 0.2; }
-  47% { opacity: 0.9; }
-  51% { opacity: 0.35; }
-  60%, 100% { opacity: 1; }
-}
-@keyframes drift {
-  from { transform: scale(1.02); }
-  to { transform: scale(1.1) translateY(-1%); }
-}
 .hero-title {
   font-family: var(--font-display);
-  font-size: min(40vw, 25svh);
-  line-height: 1.02;
+  font-size: min(27vw, 21svh);
+  line-height: 1;
   letter-spacing: -0.015em;
+  text-transform: uppercase;
+  color: rgb(245 240 234 / 0.9);
+  mix-blend-mode: hard-light;
 }
 @media (min-width: 768px) {
   .hero-title {
-    font-size: min(20vw, 21.5svh);
+    font-size: min(16vw, 23.5svh);
   }
 }
+/* Short laptop screens: keep the play button in view. */
+@media (min-width: 768px) and (max-height: 760px) {
+  .hero-title {
+    font-size: min(16vw, 18svh);
+  }
+  .hero-body {
+    gap: 0.75rem;
+    padding-top: 4.75rem;
+    padding-bottom: 1.25rem;
+  }
+}
+.hero-lockup {
+  display: flex;
+  align-items: center;
+  gap: 0.22em;
+  font-family: var(--font-display);
+  font-size: clamp(2.6rem, 5vw, 4.5rem);
+  line-height: 1;
+  text-transform: uppercase;
+}
 .hero-logo {
-  height: 1.08em;
+  height: 1.35em;
   width: auto;
-  margin-bottom: -0.02em;
-  filter: drop-shadow(0 0 0.03em rgb(255 48 48 / 0.7)) drop-shadow(0 0 0.14em rgb(215 25 32 / 0.75));
+  color: var(--color-neon);
+  filter: drop-shadow(0 0 0.05em rgb(255 48 48 / 0.7)) drop-shadow(0 0 0.25em rgb(215 25 32 / 0.75));
 }
-.hero-reflection {
-  transform: scaleY(-0.55);
-  transform-origin: top;
-  filter: blur(5px);
-  -webkit-mask-image: linear-gradient(to top, rgb(0 0 0 / 0.6), transparent 80%);
-  mask-image: linear-gradient(to top, rgb(0 0 0 / 0.6), transparent 80%);
-  animation: ripple 5s ease-in-out infinite alternate;
+.hero-footage {
+  object-position: 70% 50%;
+  animation: footage-push 14s linear both;
 }
-@keyframes ripple {
-  from { opacity: 0.4; transform: scaleY(-0.55) skewX(0deg); }
-  to { opacity: 0.7; transform: scaleY(-0.6) skewX(-2deg); }
+@media (max-aspect-ratio: 1/1) {
+  .hero-footage {
+    object-position: 88% 50%;
+  }
+}
+@keyframes footage-push {
+  from { transform: scale(1.01); }
+  to { transform: scale(1.09); }
+}
+.slide-timer {
+  transform-origin: left;
+  animation: slide-timer 14s linear both;
+}
+@keyframes slide-timer {
+  from { transform: scaleX(0); }
 }
 
 .eq i {
@@ -453,8 +465,6 @@
     animation: none;
     transform: scaleY(var(--rest, 0.5));
   }
-  .hero-street,
-  .hero-reflection,
   .grain,
   .scroll-beam::after {
     animation: none;
