@@ -154,6 +154,22 @@ export const spotifyIds = {
       '1NlK2NtpuUazpziLhnJwEV',
     ],
   },
+  'the-idol': {
+    tracks: [
+      '11VrJD8qYi3S0nPSVugSec',
+      '5xP9lQYA8YQmQh6BOxcAnR',
+      '0OajXvsbkfhx5CTn4gsAdB',
+      '2abAetbkLHci6r1JhyWx8e',
+      '4bPsiRqWPFPgLiPQR7jNo4',
+      '6QZePG40wT3i7bIRlmauTm',
+      '7CyPwkp0oE8Ro9Dd5CUDjW',
+      '5LffvExhQQFcfwqkGNpFpM',
+      '010ZkIVv6Ay5vqqHVCCiKB',
+      '3PXyWlD8IfEZN9c4YIJxgQ',
+      '3Ij2iYpipfzlqMKRewFvYn',
+      '5HUQPQ9E1a4er4UhB8C7Rc',
+    ],
+  },
   'hurry-up-tomorrow': {
     album: '3OxfaVgvTxUTy7276t7SPU',
     tracks: [

@@ -166,6 +166,16 @@ export const albums = [
     songs: ['Dawn FM', 'Gasoline', 'How Do I Make You Love Me?', 'Take My Breath', 'Sacrifice', 'A Tale By Quincy', 'Out of Time', 'Here We Go… Again (feat. Tyler, The Creator)', 'Best Friends', 'Is There Someone Else?', 'Starry Eyes', 'Every Angel is Terrifying', "Don't Break My Heart", "I Heard You're Married (feat. Lil Wayne)", 'Less Than Zero', 'Phantom Regret by Jim'],
   },
   {
+    // Released as singles and one small set per episode, never as one album, so there is no
+    // official cover for the whole. These are The Weeknd's songs, in release order; the sleeve is the Double Fantasy single's.
+    id: 'the-idol',
+    title: 'The Idol',
+    year: 2023,
+    accent: '#C3182B',
+    mood: 'Songs from the HBO series: velvet, spotlight, and nobody to trust.',
+    songs: ['Double Fantasy (feat. Future)', 'Popular (feat. Playboi Carti & Madonna)', 'The Lure (Main Theme)', 'Family (feat. Suzanna Son)', 'A Lesser Man', 'Take Me Back', 'One Of The Girls (feat. JENNIE & Lily Rose Depp)', 'Jealous Guy', 'Fill The Void (feat. Lily Rose Depp & Ramsey)', 'Like A God', 'False Idols (feat. Lil Baby & Suzanna Son)', 'Dollhouse (feat. Lily Rose Depp)'],
+  },
+  {
     id: 'hurry-up-tomorrow',
     title: 'Hurry Up Tomorrow',
     year: 2025,
